@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -124,6 +125,7 @@ import org.koin.androidx.compose.koinViewModel
 import com.scurab.android.zumpareader.util.formatPostTime
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubListScreen(threadId: String, vm: SubListViewModel = koinViewModel()) {
     val navigator = LocalNavigator.current
@@ -131,13 +133,25 @@ fun SubListScreen(threadId: String, vm: SubListViewModel = koinViewModel()) {
     val snackbar = LocalSnackbarController.current
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+    //hoisted alongside the list state, as MainListScreen does: switching thread in two-pane fires
+    //`ScrollToTop`, and the bar has to travel back up with the list - otherwise the new thread
+    //lands at row 0 while the bar sits collapsed above it from the previous one
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     LaunchedEffect(Unit) {
         vm.effects.collect { effect ->
             when (effect) {
                 is SubListEffect.ScrollToBottom -> listState.animateScrollToItem(effect.index)
 
-                is SubListEffect.ScrollToTop -> listState.animateScrollToItem(0)
+                //Not animated, and the bar reset alongside it: switching thread in the two-pane
+                //layout replaces the rows underneath, so there is nothing meaningful to travel
+                //through - and the bar's `heightOffset` and `contentOffset` back to 0 open it and
+                //keep the next downward scroll from immediately collapsing it again.
+                is SubListEffect.ScrollToTop -> {
+                    listState.scrollToItem(0)
+                    scrollBehavior.state.heightOffset = 0f
+                    scrollBehavior.state.contentOffset = 0f
+                }
                 is SubListEffect.OpenThread -> navigator.openThread(effect.threadId)
                 is SubListEffect.OpenImage -> navigator.openImage(effect.url)
                 is SubListEffect.OpenLink -> navigator.openLink(effect.url)
@@ -155,7 +169,7 @@ fun SubListScreen(threadId: String, vm: SubListViewModel = koinViewModel()) {
 
     val uiState by vm.uiState.collectAsStateWithLifecycle()
     val eventHandler = vm
-    SubListScreen(uiState, eventHandler, listState)
+    SubListScreen(uiState, eventHandler, listState, scrollBehavior)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -164,6 +178,11 @@ private fun SubListScreen(
     uiState: SubListUiState,
     eventHandler: SubListEventHandler,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
+    //enterAlways: the bar goes as the thread is read downwards and comes straight back on the
+    //first upward scroll, wherever in the thread that is - a long thread should not have to be
+    //scrolled to the top to get the subject back. Passed in so a scroll-to-top can re-open the
+    //bar in sync with the list.
+    scrollBehavior: TopAppBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(),
 ) {
     //back closes the reply panel before it leaves the screen, as it always did
     BackHandler(enabled = uiState.isPostPanelVisible) { eventHandler.onPostPanelDismissed() }
@@ -174,10 +193,6 @@ private fun SubListScreen(
         if (uiState.title.isEmpty()) null else renderer.title(uiState.title)
     }
 
-    //enterAlways: the bar goes as the thread is read downwards and comes straight back on the
-    //first upward scroll, wherever in the thread that is - a long thread should not have to be
-    //scrolled to the top to get the subject back.
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     //not scrollBehavior.nestedScrollConnection: that one takes the gesture for the bar
     //before the content sees any of it - see rememberSyncedTopAppBarScroll
     val syncedScroll = rememberSyncedTopAppBarScroll(scrollBehavior.state)
@@ -864,24 +879,28 @@ private const val REPLY_MAX_LINES = 6
 private const val IMAGE_PLACEHOLDER_RATIO = 16f / 9f
 private const val LINK_MAX_LINES = 2
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 500)
 @Composable
 private fun SubListScreenPreview() = AppTheme {
     SubListScreen(Fixtures.SubList.uiState(), mock())
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 500)
 @Composable
 private fun SubListScreenWithSurveyPreview() = AppTheme {
     SubListScreen(Fixtures.SubList.withSurvey(), mock())
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 500)
 @Composable
 private fun SubListScreenReplyingPreview() = AppTheme {
     SubListScreen(Fixtures.SubList.replying(), mock())
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 500)
 @Composable
 private fun SubListScreenSendingPreview() = AppTheme {
