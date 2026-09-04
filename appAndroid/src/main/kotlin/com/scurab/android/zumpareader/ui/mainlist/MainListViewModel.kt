@@ -306,9 +306,13 @@ class MainListViewModel(
      * The bar is deliberately not touched here. A tap is not a read - it is a request for one, and
      * the request can fail. The read count is written when the thread's messages actually arrive,
      * and the collector above is what brings the answer back to this row.
+     *
+     * No `threadId !in loaded` guard: a row can only be tapped when it was rendered, and the tap
+     * has to reach the sublist even when a concurrent reload has already swapped `loaded` under
+     * it. The sublist opens whatever the id is; a thread that no longer exists shows an empty
+     * screen, which is what filtered-out or deleted threads have always looked like.
      */
     override fun onThreadClicked(threadId: String) {
-        if (threadId !in loaded) return
         openMenuId = null
         publishRows()
         if (windowLayout.isTwoPane.value) {
