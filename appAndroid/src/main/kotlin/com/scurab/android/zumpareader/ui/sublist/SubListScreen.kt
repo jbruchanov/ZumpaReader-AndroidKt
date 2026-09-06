@@ -143,25 +143,17 @@ fun SubListScreen(threadId: String, vm: SubListViewModel = koinViewModel()) {
     LaunchedEffect(Unit) {
         vm.effects.collect { effect ->
             when (effect) {
-                //In a child launch, not inline: animateScrollToItem/scrollToItem suspend and their
-                //MutatorMutex raises CancellationException the moment another scroll runs (a
-                //fling, the top-bar's nested-scroll response, a finger on the list). Called
-                //directly in the collect that exception propagates out and kills the whole
-                //LaunchedEffect(Unit) - which, because Unit does not change, never restarts, and
-                //subsequent effects pile up in the buffered channel unread. See the twin comment
-                //in MainListScreen.
+                //child launch keeps a scroll cancellation (competing scroll) from killing the
+                //LaunchedEffect
                 is SubListEffect.ScrollToBottom -> launch {
                     listState.animateScrollToItem(effect.index)
                 }
 
-                //Not animated, and the bar reset alongside it: switching thread in the two-pane
-                //layout replaces the rows underneath, so there is nothing meaningful to travel
-                //through - and the bar's `heightOffset` and `contentOffset` back to 0 open it and
-                //keep the next downward scroll from immediately collapsing it again.
-                is SubListEffect.ScrollToTop -> launch {
-                    listState.scrollToItem(0)
+                //bar reset outside the launch so it still runs when the scroll gets cancelled
+                is SubListEffect.ScrollToTop -> {
                     scrollBehavior.state.heightOffset = 0f
                     scrollBehavior.state.contentOffset = 0f
+                    launch { listState.scrollToItem(0) }
                 }
                 is SubListEffect.OpenThread -> navigator.openThread(effect.threadId)
                 is SubListEffect.OpenImage -> navigator.openImage(effect.url)
