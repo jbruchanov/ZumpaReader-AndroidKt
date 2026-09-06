@@ -451,8 +451,13 @@ class ZumpaSimpleParser {
          * The forum only makes a link clickable when it sits inside `<>` AND carries a scheme, so
          * an outgoing message is run through this on its way out: every url is wrapped, and a bare
          * `www.` is completed with `https://` so `ACTION_VIEW` on the receiver's side can open it.
-         * An occurrence already wrapped is left alone, and trailing sentence punctuation is not
-         * swept in with the url.
+         * Trailing sentence punctuation is not swept in with the url.
+         *
+         * A url already sitting inside `<>` is the writer's own decision - hand-typed or pasted
+         * from somewhere that had it that way - and is left entirely alone: no second pair of
+         * brackets, and no scheme completion either. So `<www.a.b>` goes over the wire as
+         * `<www.a.b>`; the forum may not make it clickable, but the writer put it there that way,
+         * and rewriting it inside their own brackets is not what "wrapping" is for.
          */
         fun replaceLinksByZumpaLinks(text: String?): String? {
             if (text == null) return null

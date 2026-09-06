@@ -337,6 +337,19 @@ class ZumpaSimpleParserTest {
         )
     }
 
+    /**
+     * A `www.` inside a hand-typed `<>` is not rewritten either - the brackets are the writer's own
+     * decision and the scheme-completion path is skipped for anything they already wrapped. The
+     * forum may not make it clickable, but that is what the writer asked for.
+     */
+    @Test
+    fun `an already wrapped bare www link keeps its shape and gains no scheme`() {
+        assertEquals(
+            "keep <www.a.b> as is",
+            ZumpaSimpleParser.replaceLinksByZumpaLinks("keep <www.a.b> as is"),
+        )
+    }
+
     /** Sentence punctuation the writer meant as punctuation, not as the tail of a url. */
     @Test
     fun `trailing punctuation stays outside the brackets`() {

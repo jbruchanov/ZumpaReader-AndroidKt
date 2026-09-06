@@ -128,8 +128,13 @@ class PostViewModel(
         setState {
             copy(
                 subject = args.subject.orEmpty(),
-                //bare urls in a shared message become zumpa links
-                message = ZumpaSimpleParser.replaceLinksByZumpaLinks(args.message).orEmpty(),
+                //raw, not wrapped: onSendClicked runs the shared message through
+                //replaceLinksByZumpaLinks on the way out anyway, and the wrap is idempotent - so
+                //pre-wrapping here only shows `<http://...>` in the field before the writer has
+                //done anything with it, which reads as if the app has typed for them. Same
+                //principle as the draft-save comment in onSendClicked: the field is the writer's
+                //own text, and the `<>` decoration belongs to what leaves.
+                message = args.message.orEmpty(),
                 isSubjectEditable = args.threadId == null,
                 tabs = tabsFor(picks = emptyList()),
                 //a single shared image goes straight to its tab
