@@ -17,11 +17,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -199,6 +202,7 @@ fun ZumpaNavHost(launches: Flow<LaunchPayload>, onExit: () -> Unit) {
                 )
                 //the snackbar sits over every screen, above the ime and the navigation bar; being
                 //outside the NavDisplay means it survives a screen change and does not slide with it
+                val density = LocalDensity.current
                 SnackbarHost(
                     hostState = snackbarHostState,
                     modifier = Modifier
@@ -211,7 +215,17 @@ fun ZumpaNavHost(launches: Flow<LaunchPayload>, onExit: () -> Unit) {
                         snackbarData = data,
                         containerColor = AppTheme.colorScheme.secondaryBackground,
                         contentColor = AppTheme.colorScheme.primaryText,
+                        //feed the measured height to the controller so the FABs on screen can lift
+                        //above it - Modifier.liftForSnackbar reads this. Cleared on dispose so the
+                        //FAB slides back down as the snackbar goes away.
+                        modifier = Modifier.onSizeChanged { size ->
+                            snackbarController.snackbarHeight =
+                                with(density) { size.height.toDp() }
+                        },
                     )
+                    DisposableEffect(data) {
+                        onDispose { snackbarController.snackbarHeight = 0.dp }
+                    }
                 }
             }
         }

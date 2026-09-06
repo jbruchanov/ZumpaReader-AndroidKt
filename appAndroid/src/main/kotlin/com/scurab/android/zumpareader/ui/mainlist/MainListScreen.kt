@@ -87,6 +87,7 @@ import android.content.Intent
 import com.scurab.android.zumpareader.ui.compose.LocalNavigator
 import com.scurab.android.zumpareader.ui.compose.LocalSnackbarController
 import com.scurab.android.zumpareader.ui.compose.QuickHideFab
+import com.scurab.android.zumpareader.ui.compose.liftForSnackbar
 import com.scurab.android.zumpareader.ui.compose.RevealRow
 import com.scurab.android.zumpareader.ui.compose.RevealRowMenuButton
 import com.scurab.android.zumpareader.ui.compose.quickHide
@@ -203,6 +204,10 @@ private fun MainListScreen(
                         contentColor = AppTheme.colorScheme.primaryText,
                         //M3 draws a squircle, the old Material fab was round
                         shape = CircleShape,
+                        //lifts above the shared snackbar - Scaffold does this itself when the
+                        //snackbar is one of its slots, done by hand here because the snackbar is
+                        //hosted at the nav level (a single host over both panes)
+                        modifier = Modifier.liftForSnackbar(),
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
                     }

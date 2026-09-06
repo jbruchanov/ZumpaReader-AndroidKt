@@ -104,6 +104,7 @@ import com.scurab.android.zumpareader.test.withSurvey
 import com.scurab.android.zumpareader.ui.compose.LocalNavigator
 import com.scurab.android.zumpareader.ui.compose.LocalSnackbarController
 import com.scurab.android.zumpareader.ui.compose.QuickHideFab
+import com.scurab.android.zumpareader.ui.compose.liftForSnackbar
 import com.scurab.android.zumpareader.ui.compose.RevealRow
 import com.scurab.android.zumpareader.ui.compose.RevealRowMenuButton
 import com.scurab.android.zumpareader.ui.compose.quickHide
@@ -348,6 +349,10 @@ private fun SubListScreen(
                     contentColor = AppTheme.colorScheme.primaryText,
                     //M3 draws a squircle, the old Material fab was round
                     shape = CircleShape,
+                    //lifts above the shared snackbar - Scaffold does this itself when the snackbar
+                    //is one of its slots, done by hand here because the snackbar is hosted at the
+                    //nav level
+                    modifier = Modifier.liftForSnackbar(),
                 ) {
                     //a pen, not the list's plus: writing a reply into an existing thread is not
                     //the same act as starting a new one, and the old app drew it this way
