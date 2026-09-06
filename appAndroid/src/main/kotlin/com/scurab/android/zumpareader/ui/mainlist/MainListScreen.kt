@@ -84,6 +84,8 @@ import com.scurab.android.zumpareader.test.row
 import com.scurab.android.zumpareader.test.uiState
 import android.content.Context
 import android.content.Intent
+import com.scurab.android.zumpareader.arch.AppLog
+import kotlinx.coroutines.launch
 import com.scurab.android.zumpareader.ui.compose.LocalNavigator
 import com.scurab.android.zumpareader.ui.compose.LocalSnackbarController
 import com.scurab.android.zumpareader.ui.compose.QuickHideFab
@@ -120,7 +122,10 @@ fun MainListScreen(vm: MainListViewModel = koinViewModel()) {
     }
 
     LaunchedEffect(Unit) {
+        AppLog.d(NAV_TAG) { "MainListScreen effect collector: started" }
+        try {
         vm.effects.collect { effect ->
+            AppLog.d(NAV_TAG) { "MainListScreen effect collector: received $effect" }
             when (effect) {
                 is MainListEffect.OpenThread -> navigator.openThread(effect.threadId)
                 is MainListEffect.OpenSettings -> navigator.openSettings()
@@ -129,11 +134,20 @@ fun MainListScreen(vm: MainListViewModel = koinViewModel()) {
                 is MainListEffect.ShareThread -> context.shareLink(effect.link) {
                     snackbar.show(R.string.unable_to_finish_operation)
                 }
-                //not animated: the rows underneath have just been replaced, so there is nothing
+                //Not animated: the rows underneath have just been replaced, so there is nothing
                 //meaningful to travel through - and from far down the list it would be a long trip.
                 //The bar is reset too - `heightOffset` back to 0 opens it, `contentOffset` back to
-                //0 keeps the next downward scroll from immediately collapsing it again
-                is MainListEffect.ScrollToTop -> {
+                //0 keeps the next downward scroll from immediately collapsing it again.
+                //
+                //In a child launch, not called inline: scrollToItem suspends and its MutatorMutex
+                //throws CancellationException the moment another scroll starts (pull-to-refresh
+                //finishing, the top-bar nested scroll response, a finger on the list). Called inline
+                //that exception propagates out of the collect and kills the whole effects
+                //collector - the LaunchedEffect(Unit) then never restarts because Unit does not
+                //change, so the next OpenThread emit lands in the buffered channel with nobody
+                //listening. In a child launch its cancellation stays local, and the parent
+                //collector carries on. Repro pattern: rotate to landscape and back, tap a row.
+                is MainListEffect.ScrollToTop -> launch {
                     listState.scrollToItem(0)
                     scrollBehavior.state.heightOffset = 0f
                     scrollBehavior.state.contentOffset = 0f
@@ -141,6 +155,11 @@ fun MainListScreen(vm: MainListViewModel = koinViewModel()) {
                 is ShowSnackbar -> effect.text?.let { snackbar.show(it) } ?: snackbar.show(effect.resId)
                 else -> Unit
             }
+        }
+        } finally {
+            //logs the cancellation that a dispose - a rotation, a navigate-away - triggers, so the
+            //trace shows whether an emit landed before or after the collector went away
+            AppLog.d(NAV_TAG) { "MainListScreen effect collector: stopped" }
         }
     }
 
@@ -539,6 +558,9 @@ private fun Context.shareLink(link: String, onError: () -> Unit) {
 }
 
 private const val LOAD_MORE_OFFSET = 15
+
+/** logcat sub-tag for the tap-to-open-thread trace, shared with the VM and the navigator. */
+private const val NAV_TAG = "ZR.Nav"
 
 /** Its own key, so it is never mistaken for a thread id. */
 private const val NEXT_PAGE_ROW_KEY = "next-page"

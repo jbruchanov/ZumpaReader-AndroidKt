@@ -3,6 +3,7 @@ package com.scurab.android.zumpareader.ui.mainlist
 import androidx.lifecycle.viewModelScope
 import com.scurab.android.zumpareader.ZR
 import com.scurab.android.zumpareader.arch.BaseViewModel
+import com.scurab.android.zumpareader.arch.AppLog
 import com.scurab.android.zumpareader.arch.UiEffect
 import com.scurab.android.zumpareader.arch.WindowLayout
 import com.scurab.android.zumpareader.model.ThreadState
@@ -313,11 +314,13 @@ class MainListViewModel(
      * screen, which is what filtered-out or deleted threads have always looked like.
      */
     override fun onThreadClicked(threadId: String) {
+        AppLog.d(NAV_TAG) { "onThreadClicked($threadId) twoPane=${windowLayout.isTwoPane.value}" }
         openMenuId = null
         publishRows()
         if (windowLayout.isTwoPane.value) {
             selectedThread.select(threadId)
         } else {
+            AppLog.d(NAV_TAG) { "onThreadClicked: emitting OpenThread($threadId)" }
             effect(MainListEffect.OpenThread(threadId))
         }
     }
@@ -430,5 +433,6 @@ class MainListViewModel(
     private companion object {
         /** How long the last reload has to have been for a resume to fetch again. */
         const val AUTO_RELOAD_THRESHOLD_MS = 10_000L
+        const val NAV_TAG = "ZR.Nav"
     }
 }

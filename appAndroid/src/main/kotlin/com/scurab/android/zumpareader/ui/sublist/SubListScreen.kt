@@ -125,6 +125,7 @@ import com.scurab.android.zumpareader.util.saveToClipboard
 import org.koin.androidx.compose.koinViewModel
 import com.scurab.android.zumpareader.util.formatPostTime
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,13 +143,22 @@ fun SubListScreen(threadId: String, vm: SubListViewModel = koinViewModel()) {
     LaunchedEffect(Unit) {
         vm.effects.collect { effect ->
             when (effect) {
-                is SubListEffect.ScrollToBottom -> listState.animateScrollToItem(effect.index)
+                //In a child launch, not inline: animateScrollToItem/scrollToItem suspend and their
+                //MutatorMutex raises CancellationException the moment another scroll runs (a
+                //fling, the top-bar's nested-scroll response, a finger on the list). Called
+                //directly in the collect that exception propagates out and kills the whole
+                //LaunchedEffect(Unit) - which, because Unit does not change, never restarts, and
+                //subsequent effects pile up in the buffered channel unread. See the twin comment
+                //in MainListScreen.
+                is SubListEffect.ScrollToBottom -> launch {
+                    listState.animateScrollToItem(effect.index)
+                }
 
                 //Not animated, and the bar reset alongside it: switching thread in the two-pane
                 //layout replaces the rows underneath, so there is nothing meaningful to travel
                 //through - and the bar's `heightOffset` and `contentOffset` back to 0 open it and
                 //keep the next downward scroll from immediately collapsing it again.
-                is SubListEffect.ScrollToTop -> {
+                is SubListEffect.ScrollToTop -> launch {
                     listState.scrollToItem(0)
                     scrollBehavior.state.heightOffset = 0f
                     scrollBehavior.state.contentOffset = 0f

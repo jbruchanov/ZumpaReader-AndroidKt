@@ -3,6 +3,7 @@ package com.scurab.android.zumpareader.ui.nav
 import android.content.Context
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import com.scurab.android.zumpareader.arch.AppLog
 import com.scurab.android.zumpareader.ui.compose.Navigator
 import com.scurab.android.zumpareader.ui.post.PostPicker
 import com.scurab.android.zumpareader.util.startLinkActivity
@@ -24,7 +25,9 @@ class BackStackNavigator(
 ) : Navigator {
 
     override fun openThread(threadId: String) {
+        AppLog.d(NAV_TAG) { "openThread($threadId) backStack.size before=${backStack.size}" }
         backStack.add(SubListKey(threadId))
+        AppLog.d(NAV_TAG) { "openThread($threadId) backStack.size after=${backStack.size}" }
     }
 
     override fun openImage(url: String) {
@@ -52,5 +55,9 @@ class BackStackNavigator(
         } else {
             onExit()
         }
+    }
+
+    private companion object {
+        const val NAV_TAG = "ZR.Nav"
     }
 }
