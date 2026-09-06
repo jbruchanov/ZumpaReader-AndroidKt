@@ -22,7 +22,12 @@ data class AppTypography(
     val subject: TextStyle,
     /** `authorTextSize` - 12sp */
     val author: TextStyle,
-    /** `dateTextSize` - 12sp */
+    /**
+     * `dateTextSize` - 12sp with tabular figures (`tnum`), so the times in the list line up under
+     * each other regardless of which digits they contain and read the same on every device.
+     * Without `tnum`, a Pixel's Google Sans already tabulates the digits and OnePlus Sans does
+     * not, and the same list looks jittery on the two side by side.
+     */
     val date: TextStyle,
     /**
      * The number of answers on a thread row: `dateTextSize` and bold, so it is the size of the time
@@ -61,8 +66,10 @@ val DefaultTypography = AppTypography(
     nickName = TextStyle(fontSize = 12.sp),
     subject = TextStyle(fontSize = 16.sp),
     author = TextStyle(fontSize = 12.sp),
-    date = TextStyle(fontSize = 12.sp),
-    answerCount = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+    date = TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum"),
+    //the answer count sits right next to the date and reads as a number in the same row - so it
+    //gets the same tabular figures, otherwise a jump from 9 to 10 shifts the time next to it
+    answerCount = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
     body = TextStyle(fontSize = 14.sp),
     button = TextStyle(fontSize = 12.sp),
     surveyButton = TextStyle(fontSize = 10.5.sp),
