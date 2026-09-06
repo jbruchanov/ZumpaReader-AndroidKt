@@ -358,8 +358,12 @@ class ZumpaSimpleParser {
         //
         //An `&amp;` is welcome inside the url - it is the html form of `&`, common in query
         //strings, and `htmlToText` folds it back to `&` when the match is decoded.
+        //
+        //`+`, not `*`: a bare `https://` with no body is not a url and must not become a link
+        //button that opens `https://` into ACTION_VIEW - the wrap of a schemeless message like
+        //`https://` used to reach the parser as `<https://>` and light up as a broken button.
         val URL_PATTERN2 = Regex(
-            ">?((?:https?://|www\\.)(?:[^<>\"\\s&]|&(?!(?:lt|gt);))*)<?",
+            ">?((?:https?://|www\\.)(?:[^<>\"\\s&]|&(?!(?:lt|gt);))+)<?",
             RegexOption.IGNORE_CASE,
         )
         private val DATE_PATTERN = Regex("Datum:&nbsp;([^<]+)", RegexOption.IGNORE_CASE)
@@ -471,12 +475,15 @@ class ZumpaSimpleParser {
         }
 
         /**
-         * A url that has not already been wrapped in `<>`. The lookbehind rejects both a leading
-         * `<` (already wrapped) and a letter or digit (in the middle of a longer word, so not a
-         * url standing on its own).
+         * A url that has not already been wrapped in `<>`. Two lookbehinds - both fixed-length,
+         * combined by AND - reject:
+         *   - a leading `<` (already wrapped) or a letter/digit (in the middle of a longer word);
+         *   - the tail of `&lt;`, so an entity-encoded pair `&lt;url&gt;` (a quote of a message
+         *     that arrived encoded, or a paste of the raw wire form) is also left alone rather
+         *     than turning into `&lt;<url&gt;>`.
          */
         private val URL_TO_WRAP = Regex(
-            "(?<![<A-Za-z0-9])((?:https?://|www\\.)[^\\s<>]+)",
+            "(?<![<A-Za-z0-9])(?<!lt;)((?:https?://|www\\.)[^\\s<>]+)",
             RegexOption.IGNORE_CASE,
         )
         private val URL_TRIM_END = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}')

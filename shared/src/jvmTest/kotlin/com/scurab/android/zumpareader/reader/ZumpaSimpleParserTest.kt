@@ -350,6 +350,38 @@ class ZumpaSimpleParserTest {
         )
     }
 
+    /** The whole message being a wrapped url and nothing else. */
+    @Test
+    fun `a message that is only a wrapped url is left alone`() {
+        assertEquals("<https://a.b>", ZumpaSimpleParser.replaceLinksByZumpaLinks("<https://a.b>"))
+    }
+
+    /**
+     * The entity form of the brackets - `&lt;url&gt;` - can reach the wrapper too: quoting a
+     * message that already had the escaped form, pasting from somewhere that html-encoded it. The
+     * plain character preceding the url body is `;` there, not `<`, so the plain-bracket lookbehind
+     * misses it and used to double-wrap.
+     */
+    @Test
+    fun `an entity-wrapped link is left alone`() {
+        assertEquals(
+            "keep &lt;https://a.b&gt; as is",
+            ZumpaSimpleParser.replaceLinksByZumpaLinks("keep &lt;https://a.b&gt; as is"),
+        )
+    }
+
+    /**
+     * A schemeless `https://` with no body is not a url and must not become a link. The parser
+     * used to match zero-body urls and light up a broken button that opened `https://` into
+     * ACTION_VIEW.
+     */
+    @Test
+    fun `a bare scheme with no body is not a link`() {
+        assertEquals(emptySet<String>(), ZumpaSimpleParser.getLinks("https://"))
+        assertEquals(emptySet<String>(), ZumpaSimpleParser.getLinks("<https://>"))
+        assertEquals(emptySet<String>(), ZumpaSimpleParser.getLinks("www."))
+    }
+
     /** Sentence punctuation the writer meant as punctuation, not as the tail of a url. */
     @Test
     fun `trailing punctuation stays outside the brackets`() {
