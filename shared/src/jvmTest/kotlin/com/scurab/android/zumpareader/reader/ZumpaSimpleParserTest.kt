@@ -389,6 +389,22 @@ class ZumpaSimpleParserTest {
     }
 
     /**
+     * The `&lt;` guard only fires on the whole entity - a word that just happens to end in `lt;`
+     * (no `&` in front) is not a wrapped url and the following link must still get its brackets.
+     */
+    @Test
+    fun `a word ending in 'lt' followed by a semicolon next to a url does not block the wrap`() {
+        assertEquals(
+            "alt;<http://example.com>",
+            ZumpaSimpleParser.replaceLinksByZumpaLinks("alt;http://example.com"),
+        )
+        assertEquals(
+            "default;<https://foo.bar>",
+            ZumpaSimpleParser.replaceLinksByZumpaLinks("default;https://foo.bar"),
+        )
+    }
+
+    /**
      * A schemeless `https://` with no body is not a url and must not become a link. The parser
      * used to match zero-body urls and light up a broken button that opened `https://` into
      * ACTION_VIEW.

@@ -487,18 +487,12 @@ class ZumpaSimpleParser {
         }
 
         /**
-         * A url candidate. Two lookbehinds - both fixed-length - reject anything already sitting
-         * inside a leading bracket:
-         *   - `(?<![<A-Za-z0-9])` rejects a leading `<` (already wrapped) or letter/digit (mid-word);
-         *   - `(?<!lt;)` rejects the tail of `&lt;` (the entity form of the same).
-         *
-         * The body stops at `&lt;` / `&gt;` too, the same way [URL_PATTERN2] does, so an
-         * entity-encoded closing bracket does not get swept into the url. A closing check for a
-         * trailing `>` / `&gt;` is done in the replace lambda rather than as a lookahead - lookahead
-         * fights the greedy body via backtracking, and doing it in code is portable and clearer.
+         * A url candidate. The lookbehinds reject anything already sitting inside a leading
+         * bracket - a plain `<`, the tail of `&lt;`, or a letter/digit (mid-word). The trailing
+         * `>`/`&gt;` check is done in the replace lambda; a lookahead there fights the greedy body.
          */
         private val URL_TO_WRAP = Regex(
-            "(?<![<A-Za-z0-9])(?<!lt;)" +
+            "(?<![<A-Za-z0-9])(?<!&lt;)" +
                 "((?:https?://|www\\.)(?:[^\\s<>&]|&(?!(?:lt|gt);))+)",
             RegexOption.IGNORE_CASE,
         )
