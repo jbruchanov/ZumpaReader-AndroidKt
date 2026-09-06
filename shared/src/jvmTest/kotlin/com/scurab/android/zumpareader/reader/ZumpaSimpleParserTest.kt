@@ -357,6 +357,24 @@ class ZumpaSimpleParserTest {
     }
 
     /**
+     * The two ends of what the writer might type - both must arrive at the wire as a single
+     * wrapped url. The forum only makes a link clickable when it is inside `<>`, so a bare url
+     * has to be wrapped for the reader on the web, and a hand-wrapped one has to be left alone
+     * so it does not turn into `<<url>>`.
+     */
+    @Test
+    fun `a raw url wraps and a hand-wrapped url does not double-wrap`() {
+        assertEquals(
+            "<https://www.novinky.cz/>",
+            ZumpaSimpleParser.replaceLinksByZumpaLinks("https://www.novinky.cz/"),
+        )
+        assertEquals(
+            "<https://www.novinky.cz/>",
+            ZumpaSimpleParser.replaceLinksByZumpaLinks("<https://www.novinky.cz/>"),
+        )
+    }
+
+    /**
      * The entity form of the brackets - `&lt;url&gt;` - can reach the wrapper too: quoting a
      * message that already had the escaped form, pasting from somewhere that html-encoded it. The
      * plain character preceding the url body is `;` there, not `<`, so the plain-bracket lookbehind

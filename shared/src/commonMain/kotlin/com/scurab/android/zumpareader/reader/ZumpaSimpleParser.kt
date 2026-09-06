@@ -466,6 +466,18 @@ class ZumpaSimpleParser {
         fun replaceLinksByZumpaLinks(text: String?): String? {
             if (text == null) return null
             return URL_TO_WRAP.replace(text) { match ->
+                //The match ending right before `>` (or `&gt;`) is what an already-wrapped url
+                //looks like from the inside - the opening `<` was before an `http…` the lookbehind
+                //already rejected, and this closing check catches the sibling `www.` case where
+                //the opening bracket sits before the scheme, not before the body match. Regex
+                //lookahead cannot do this on its own without backtracking around the greedy body.
+                val end = match.range.last + 1
+                if (end < text.length && text[end] == '>') return@replace match.value
+                if (end + 4 <= text.length &&
+                    text.substring(end, end + 4).equals("&gt;", ignoreCase = true)
+                ) {
+                    return@replace match.value
+                }
                 val whole = match.value
                 //trailing punctuation almost always closes the sentence, not the url
                 val url = whole.trimEnd(*URL_TRIM_END)
@@ -475,15 +487,19 @@ class ZumpaSimpleParser {
         }
 
         /**
-         * A url that has not already been wrapped in `<>`. Two lookbehinds - both fixed-length,
-         * combined by AND - reject:
-         *   - a leading `<` (already wrapped) or a letter/digit (in the middle of a longer word);
-         *   - the tail of `&lt;`, so an entity-encoded pair `&lt;url&gt;` (a quote of a message
-         *     that arrived encoded, or a paste of the raw wire form) is also left alone rather
-         *     than turning into `&lt;<url&gt;>`.
+         * A url candidate. Two lookbehinds - both fixed-length - reject anything already sitting
+         * inside a leading bracket:
+         *   - `(?<![<A-Za-z0-9])` rejects a leading `<` (already wrapped) or letter/digit (mid-word);
+         *   - `(?<!lt;)` rejects the tail of `&lt;` (the entity form of the same).
+         *
+         * The body stops at `&lt;` / `&gt;` too, the same way [URL_PATTERN2] does, so an
+         * entity-encoded closing bracket does not get swept into the url. A closing check for a
+         * trailing `>` / `&gt;` is done in the replace lambda rather than as a lookahead - lookahead
+         * fights the greedy body via backtracking, and doing it in code is portable and clearer.
          */
         private val URL_TO_WRAP = Regex(
-            "(?<![<A-Za-z0-9])(?<!lt;)((?:https?://|www\\.)[^\\s<>]+)",
+            "(?<![<A-Za-z0-9])(?<!lt;)" +
+                "((?:https?://|www\\.)(?:[^\\s<>&]|&(?!(?:lt|gt);))+)",
             RegexOption.IGNORE_CASE,
         )
         private val URL_TRIM_END = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}')
