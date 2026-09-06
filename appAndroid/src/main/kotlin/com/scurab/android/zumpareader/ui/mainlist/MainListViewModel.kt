@@ -78,9 +78,9 @@ sealed interface MainListEffect : UiEffect {
     /**
      * The list should travel to its top. Emitted when a reload brought thread ids the list had
      * not seen before (with a keyed list the reader would otherwise hold their old anchor and
-     * quietly keep the new rows off screen above it), and also when the reader is coming back to
-     * the screen from another app - the head is where they want to be, whether the wire brought
-     * anything new or not. A reload driven by pull-to-refresh or a post landing with nothing new
+     * quietly keep the new rows off screen above it), and also when the reader has come back to
+     * the app from the background or has just posted - the head is where they want to be
+     * whichever way the reload turned out. A reload driven by pull-to-refresh with nothing new
      * to show does *not* emit this - the same threads in the same order have nothing to travel
      * to, so the reader stays where they are. Never sent for paging - appending a page onto the
      * end must not fling the list to the top.
@@ -198,7 +198,11 @@ class MainListViewModel(
                     //from reloading anything for the rest of the session.
                     is AppEvent.OfflineDataChanged -> load(force = true)
 
-                    is AppEvent.ContentPosted -> load()
+                    //scrollToTop, not a plain load: a new thread lands at the top, and a reply
+                    //bumps its thread there. The hasNewThread check in load would miss both cases
+                    //when the wire's reload lags behind the write - which is the ordinary case,
+                    //since the server does not always index the post before the next GET returns.
+                    is AppEvent.ContentPosted -> load(scrollToTop = true)
                 }
             }
         }
