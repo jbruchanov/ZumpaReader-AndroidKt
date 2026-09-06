@@ -1,5 +1,8 @@
 package com.scurab.android.zumpareader.ui.mainlist
 
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewModelScope
 import com.scurab.android.zumpareader.ZR
 import com.scurab.android.zumpareader.arch.BaseViewModel
@@ -92,6 +95,8 @@ class MainListViewModel(
     private val selectedThread: SelectedThreadStore,
     private val eventBus: AppEventBus,
     private val windowLayout: WindowLayout,
+    /** ProcessLifecycleOwner's lifecycle in production; a test stub otherwise. See Modules.kt. */
+    private val processLifecycle: Lifecycle,
 ) : BaseViewModel<MainListUiState>(MainListUiState()), MainListEventHandler {
 
     /**
@@ -118,6 +123,32 @@ class MainListViewModel(
     /** A reload asked for while one was already running - see [load]. */
     private var pendingReload = false
     private var openMenuId: String? = null
+
+    /**
+     * True once the process has gone through ON_STOP; the next ON_RESUME then counts as an
+     * app-came-back-to-foreground and drives [onAppResumed]. Guards against firing the reload for
+     * the initial subscription's replay of ON_RESUME (the process is already RESUMED when the VM
+     * is created and adding an observer syncs the state forward through ON_CREATE/START/RESUME).
+     */
+    private var wasBackgrounded = false
+
+    /**
+     * The ProcessLifecycleOwner observer, watching for "app went to background - app came back".
+     * Not the composable's LocalLifecycleOwner: nav3 gives each entry its own lifecycle, so a
+     * nav-back to the list re-runs any LifecycleResumeEffect keyed on it - which is why the
+     * old wiring reloaded on every return from a thread, not just on a real app resume.
+     */
+    private val processObserver = object : DefaultLifecycleObserver {
+        override fun onStop(owner: LifecycleOwner) {
+            wasBackgrounded = true
+        }
+        override fun onResume(owner: LifecycleOwner) {
+            if (wasBackgrounded) {
+                wasBackgrounded = false
+                onAppResumed()
+            }
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -172,22 +203,27 @@ class MainListViewModel(
             }
         }
         load(isFirstLoad = true)
+        processLifecycle.addObserver(processObserver)
+    }
+
+    override fun onCleared() {
+        processLifecycle.removeObserver(processObserver)
+        super.onCleared()
     }
 
     override fun onRefreshRequested() = load()
 
     /**
-     * Called from the screen on each `ON_RESUME`. Reloads the list when the reader has been away
-     * for [AUTO_RELOAD_THRESHOLD_MS] or more - anything shorter is not worth the request. The
-     * freshness stamp lives in memory only, so a process restart triggers the very first load
-     * anyway and there is nothing to persist. Offline mode reads a snapshot and gets nothing new
-     * from the wire, so this is a no-op there.
+     * The app has come back to the foreground after being backgrounded - not a nav-back from a
+     * thread inside the same session, which is deliberately left alone so the reader stays on
+     * whatever row they were coming back to see.
      *
-     * Coming back from another app is also the moment the reader wants the head of the list, not
-     * the middle of yesterday's read, so the load runs with `scrollToTop = true` - the list
-     * travels to the top regardless of whether anything new came back.
+     * Reloads when the reader has been away for [AUTO_RELOAD_THRESHOLD_MS] or more - anything
+     * shorter is not worth the request. Offline mode reads a snapshot and gets nothing new from
+     * the wire, so this is a no-op there. Coming back from another app is also the moment the
+     * reader wants the head of the list, so the load runs with `scrollToTop = true`.
      */
-    fun onResumed() {
+    private fun onAppResumed() {
         if (state.isOffline || state.isLoading) return
         if (System.currentTimeMillis() - lastReloadAtMs < AUTO_RELOAD_THRESHOLD_MS) return
         load(scrollToTop = true)

@@ -70,7 +70,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.scurab.android.zumpareader.R
 import com.scurab.android.zumpareader.arch.ShowSnackbar
@@ -114,13 +113,6 @@ fun MainListScreen(vm: MainListViewModel = koinViewModel()) {
     //otherwise the list can land at index 0 while the bar sits collapsed above the first row
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-    //each return to the screen asks for a refresh; the ViewModel skips it if the last one was
-    //recent, so navigating between threads and the list does not spam the wire
-    LifecycleResumeEffect(Unit) {
-        vm.onResumed()
-        onPauseOrDispose { }
-    }
-
     LaunchedEffect(Unit) {
         AppLog.d(NAV_TAG) { "MainListScreen effect collector: started" }
         try {
@@ -134,23 +126,21 @@ fun MainListScreen(vm: MainListViewModel = koinViewModel()) {
                 is MainListEffect.ShareThread -> context.shareLink(effect.link) {
                     snackbar.show(R.string.unable_to_finish_operation)
                 }
-                //Not animated: the rows underneath have just been replaced, so there is nothing
-                //meaningful to travel through - and from far down the list it would be a long trip.
-                //The bar is reset too - `heightOffset` back to 0 opens it, `contentOffset` back to
-                //0 keeps the next downward scroll from immediately collapsing it again.
+                //Bar reset up front, list scroll in a child launch. The bar update is a plain
+                //State write and does not need suspension; keeping it out of the launch means the
+                //bar comes back even if the list scroll below is cancelled by a competing scroll.
                 //
-                //In a child launch, not called inline: scrollToItem suspends and its MutatorMutex
-                //throws CancellationException the moment another scroll starts (pull-to-refresh
-                //finishing, the top-bar nested scroll response, a finger on the list). Called inline
-                //that exception propagates out of the collect and kills the whole effects
-                //collector - the LaunchedEffect(Unit) then never restarts because Unit does not
-                //change, so the next OpenThread emit lands in the buffered channel with nobody
-                //listening. In a child launch its cancellation stays local, and the parent
-                //collector carries on. Repro pattern: rotate to landscape and back, tap a row.
-                is MainListEffect.ScrollToTop -> launch {
-                    listState.scrollToItem(0)
+                //scrollToItem is suspending and its MutatorMutex raises CancellationException the
+                //moment another scroll starts - pull-to-refresh finishing, the top-bar nested
+                //scroll response, a finger on the list. Called inline that exception would
+                //propagate out of the collect and kill the whole LaunchedEffect(Unit), which
+                //never restarts because Unit does not change; a child launch keeps the
+                //cancellation local so the parent collector carries on. Repro pattern that used
+                //to kill it: rotate to landscape and back, tap a row.
+                is MainListEffect.ScrollToTop -> {
                     scrollBehavior.state.heightOffset = 0f
                     scrollBehavior.state.contentOffset = 0f
+                    launch { listState.scrollToItem(0) }
                 }
                 is ShowSnackbar -> effect.text?.let { snackbar.show(it) } ?: snackbar.show(effect.resId)
                 else -> Unit

@@ -1,5 +1,6 @@
 package com.scurab.android.zumpareader.ui.mainlist
 
+import androidx.lifecycle.Lifecycle
 import app.cash.turbine.test
 import com.scurab.android.zumpareader.arch.WindowLayout
 import com.scurab.android.zumpareader.model.ThreadState
@@ -75,8 +76,13 @@ class MainListViewModelTest {
         items = LinkedHashMap(threads.associateBy { it.id })
     )
 
+    //relaxed mock; the tests here do not exercise the process-resume path. The VM only calls
+    //addObserver/removeObserver on it - the mock accepts both with no behaviour.
+    private val processLifecycle: Lifecycle = mockk(relaxed = true)
+
     private fun viewModel(isTwoPane: Boolean = false) = MainListViewModel(
-        threads, settings, readStates, selectedThread, eventBus, WindowLayout(isTwoPane)
+        threads, settings, readStates, selectedThread, eventBus, WindowLayout(isTwoPane),
+        processLifecycle,
     )
 
     @BeforeEach
@@ -183,7 +189,7 @@ class MainListViewModelTest {
         coEvery { threads.loadMainPage(any(), any()) } returns page("9", thread("10"))
         every { threads.lastThread() } returns thread("10")
         val windowLayout = WindowLayout(isTwoPane = false)
-        MainListViewModel(threads, settings, readStates, selectedThread, eventBus, windowLayout)
+        MainListViewModel(threads, settings, readStates, selectedThread, eventBus, windowLayout, processLifecycle)
 
         //no pane yet, so nothing is picked for it
         assertEquals(null, selectedThread.selected.value)

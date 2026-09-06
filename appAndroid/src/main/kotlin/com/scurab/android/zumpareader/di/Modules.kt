@@ -4,6 +4,8 @@ import com.scurab.android.zumpareader.BuildConfig
 import com.scurab.android.zumpareader.ZumpaAPI
 import com.scurab.android.zumpareader.ZumpaOfflineApi
 import com.scurab.android.zumpareader.ZumpaPHPAPI
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.scurab.android.zumpareader.arch.WindowLayout
 import com.scurab.android.zumpareader.component.NotificationStateProvider
 import android.content.Context
@@ -98,6 +100,9 @@ val coreModule = module {
     }
     //no width to read at this point - MainActivity seeds it before it draws anything
     single { WindowLayout() }
+    //ProcessLifecycleOwner's lifecycle, injected so the ViewModels that watch for
+    //app-came-back-to-foreground can be tested with a stub instead of an initializer
+    single<Lifecycle> { ProcessLifecycleOwner.get().lifecycle }
     single {
         val prefs = get<ZumpaPrefs>()
         ZumpaSimpleParser().apply {
@@ -179,7 +184,7 @@ val networkModule = module {
  */
 val viewModelModule = module {
     viewModel { MainViewModel(get()) }
-    viewModel { MainListViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { MainListViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { SubListViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { PostViewModel(get(), get(), get(), get()) }
     viewModel { PostImageViewModel(androidContext(), get()) }

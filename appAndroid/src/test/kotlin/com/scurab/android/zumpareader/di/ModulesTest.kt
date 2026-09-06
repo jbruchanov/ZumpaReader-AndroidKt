@@ -1,6 +1,7 @@
 package com.scurab.android.zumpareader.di
 
 import android.content.Context
+import androidx.lifecycle.Lifecycle
 import com.scurab.android.zumpareader.ZumpaAPI
 import com.scurab.android.zumpareader.ZumpaPHPAPI
 import com.scurab.android.zumpareader.arch.WindowLayout
@@ -41,6 +42,7 @@ class ModulesTest {
                 Context::class,
                 Json::class,
                 WindowLayout::class,
+                Lifecycle::class,
                 ZumpaPrefs::class,
                 ZumpaThreadRepository::class,
                 ZumpaSettingsRepository::class,
