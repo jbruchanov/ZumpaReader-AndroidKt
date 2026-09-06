@@ -192,7 +192,11 @@ private fun SettingsScreen(uiState: SettingsUiState, eventHandler: SettingsEvent
 
             HorizontalDivider(color = AppTheme.colorScheme.context25p)
             SectionHeader(stringResource(R.string.settings))
-            FilterSelector(uiState, eventHandler)
+            //filter is a server-side thing - the wire call for a filtered listing needs a session,
+            //so hide the row when logged out rather than leave it as a dead ClickRow
+            if (uiState.isLoggedIn) {
+                FilterSelector(uiState, eventHandler)
+            }
             OutlinedTextField(
                 value = uiState.nick,
                 onValueChange = eventHandler::onNickChanged,
