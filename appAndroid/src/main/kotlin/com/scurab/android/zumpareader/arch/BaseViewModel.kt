@@ -39,26 +39,12 @@ abstract class BaseViewModel<S : Any>(initialState: S) : ViewModel() {
 
     protected fun setState(reducer: S.() -> S) = _uiState.update(reducer)
 
-    /**
-     * Unlimited, not [Channel.BUFFERED]: the default is 64 items, and while nobody comes close in
-     * normal use, an emission that overflows would come back as `trySend(...).isFailure` and be
-     * silently dropped - a lost navigation is precisely what this class exists to avoid.
-     */
+    /** UNLIMITED so a burst of emissions never returns `trySend.isFailure` and loses navigation. */
     private val _effects = Channel<UiEffect>(Channel.UNLIMITED)
 
     /**
-     * A hand-rolled `for (e in channel)` rather than [kotlinx.coroutines.flow.receiveAsFlow], to
-     * close the cancellation-drop window that receiveAsFlow leaves open. Under the hood that one
-     * uses `ChannelIterator.hasNext()` + `.next()`: `hasNext()` pulls the item off the buffer and
-     * stores it on the iterator, and `next()` hands it to the collect lambda. Cancellation landing
-     * between the two - which is exactly the shape of an Activity recreation cancelling the old
-     * collector before the new one has attached - leaves the item pulled but undelivered, and the
-     * next collector never sees it.
-     *
-     * [Channel.receiveCatching] is atomic: either the item is received AND emitted to the
-     * downstream (which the collector then processes), or the channel/coroutine is closing and we
-     * exit cleanly. An item pending on the channel survives cancellation and is delivered to
-     * whichever coroutine collects next.
+     * Hand-rolled instead of [kotlinx.coroutines.flow.receiveAsFlow]: its `ChannelIterator` splits
+     * receive across `hasNext()`/`next()`, so a cancellation between the two drops the item.
      */
     val effects: Flow<UiEffect> = flow {
         while (true) {
@@ -70,8 +56,6 @@ abstract class BaseViewModel<S : Any>(initialState: S) : ViewModel() {
     protected fun effect(effect: UiEffect) {
         val result = _effects.trySend(effect)
         if (result.isFailure) {
-            //should not happen with UNLIMITED - if it ever does, we want to know rather than
-            //silently lose a navigation
             AppLog.w { "effect dropped: $effect (${result.exceptionOrNull()})" }
         }
     }

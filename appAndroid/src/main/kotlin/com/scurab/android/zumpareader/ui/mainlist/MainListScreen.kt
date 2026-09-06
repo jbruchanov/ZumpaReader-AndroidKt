@@ -116,39 +116,28 @@ fun MainListScreen(vm: MainListViewModel = koinViewModel()) {
     LaunchedEffect(Unit) {
         AppLog.d(NAV_TAG) { "MainListScreen effect collector: started" }
         try {
-        vm.effects.collect { effect ->
-            AppLog.d(NAV_TAG) { "MainListScreen effect collector: received $effect" }
-            when (effect) {
-                is MainListEffect.OpenThread -> navigator.openThread(effect.threadId)
-                is MainListEffect.OpenSettings -> navigator.openSettings()
-                is MainListEffect.OpenPostDialog -> navigator.openPostDialog()
-                is MainListEffect.ShowOfflineDownloadDialog -> navigator.openOfflineDownload()
-                is MainListEffect.ShareThread -> context.shareLink(effect.link) {
-                    snackbar.show(R.string.unable_to_finish_operation)
+            vm.effects.collect { effect ->
+                AppLog.d(NAV_TAG) { "MainListScreen effect collector: received $effect" }
+                when (effect) {
+                    is MainListEffect.OpenThread -> navigator.openThread(effect.threadId)
+                    is MainListEffect.OpenSettings -> navigator.openSettings()
+                    is MainListEffect.OpenPostDialog -> navigator.openPostDialog()
+                    is MainListEffect.ShowOfflineDownloadDialog -> navigator.openOfflineDownload()
+                    is MainListEffect.ShareThread -> context.shareLink(effect.link) {
+                        snackbar.show(R.string.unable_to_finish_operation)
+                    }
+                    //bar reset outside the launch so it still runs when the scroll gets cancelled;
+                    //the launch keeps that cancellation from killing the outer collector
+                    is MainListEffect.ScrollToTop -> {
+                        scrollBehavior.state.heightOffset = 0f
+                        scrollBehavior.state.contentOffset = 0f
+                        launch { listState.scrollToItem(0) }
+                    }
+                    is ShowSnackbar -> effect.text?.let { snackbar.show(it) } ?: snackbar.show(effect.resId)
+                    else -> Unit
                 }
-                //Bar reset up front, list scroll in a child launch. The bar update is a plain
-                //State write and does not need suspension; keeping it out of the launch means the
-                //bar comes back even if the list scroll below is cancelled by a competing scroll.
-                //
-                //scrollToItem is suspending and its MutatorMutex raises CancellationException the
-                //moment another scroll starts - pull-to-refresh finishing, the top-bar nested
-                //scroll response, a finger on the list. Called inline that exception would
-                //propagate out of the collect and kill the whole LaunchedEffect(Unit), which
-                //never restarts because Unit does not change; a child launch keeps the
-                //cancellation local so the parent collector carries on. Repro pattern that used
-                //to kill it: rotate to landscape and back, tap a row.
-                is MainListEffect.ScrollToTop -> {
-                    scrollBehavior.state.heightOffset = 0f
-                    scrollBehavior.state.contentOffset = 0f
-                    launch { listState.scrollToItem(0) }
-                }
-                is ShowSnackbar -> effect.text?.let { snackbar.show(it) } ?: snackbar.show(effect.resId)
-                else -> Unit
             }
-        }
         } finally {
-            //logs the cancellation that a dispose - a rotation, a navigate-away - triggers, so the
-            //trace shows whether an emit landed before or after the collector went away
             AppLog.d(NAV_TAG) { "MainListScreen effect collector: stopped" }
         }
     }
