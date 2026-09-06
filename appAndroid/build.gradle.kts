@@ -94,6 +94,13 @@ android {
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvmtarget.get())
     }
 
+    testOptions {
+        //returns 0/null instead of throwing on Android SDK calls in JVM unit tests. Needed since
+        //android.util.Log now appears in production code paths that tests exercise - Log.d without
+        //this raises RuntimeException("Method d in android.util.Log not mocked"), which the tests
+        //do not care about
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 tasks.withType<Test>().configureEach {
