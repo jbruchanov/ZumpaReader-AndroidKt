@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -236,6 +237,10 @@ private fun ImagePanel(uiState: PostImageUiState, eventHandler: PostImageEventHa
                     eventHandler::onCopyLinkClicked,
                 )
             }
+            //send stays at the far end whatever is beside it. The row used to be filled by the
+            //selector and the two edit controls, so send only looked right-aligned; a gif, which
+            //has none of them, left it against the left edge. Same spacer as PostActionIcons.
+            Spacer(Modifier.weight(1f))
             PanelIcon(
                 rememberVectorPainter(Icons.AutoMirrored.Filled.Send),
                 !uiState.isBusy,
