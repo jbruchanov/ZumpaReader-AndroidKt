@@ -56,6 +56,7 @@ import com.scurab.android.zumpareader.arch.ShowSnackbar
 import com.scurab.android.zumpareader.test.Fixtures
 import com.scurab.android.zumpareader.test.busy
 import com.scurab.android.zumpareader.test.fresh
+import com.scurab.android.zumpareader.test.gif
 import com.scurab.android.zumpareader.test.mock
 import com.scurab.android.zumpareader.test.resized
 import com.scurab.android.zumpareader.test.uploaded
@@ -200,26 +201,34 @@ private fun ImagePanel(uiState: PostImageUiState, eventHandler: PostImageEventHa
             label = stringResource(R.string.original),
             meta = uiState.original,
         )
-        ImageMetaRow(
-            label = stringResource(R.string.resized),
-            meta = uiState.resized,
-        )
+        //nothing resizes a gif, so the row would be a permanently empty one
+        if (!uiState.isGif) {
+            ImageMetaRow(
+                label = stringResource(R.string.resized),
+                meta = uiState.resized,
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SampleSizeSelector(uiState, eventHandler)
-            PanelIcon(
-                rememberVectorPainter(Icons.Filled.AspectRatio),
-                !uiState.isBusy,
-                eventHandler::onResizeClicked,
-            )
-            PanelIcon(
-                rememberVectorPainter(Icons.AutoMirrored.Filled.RotateRight),
-                !uiState.isBusy,
-                eventHandler::onRotateClicked,
-            )
+            //left out rather than greyed out for a gif: both of these re-encode through
+            //BitmapFactory, which keeps one frame, and a disabled control still reads as
+            //"this picture could be resized". A gif goes up as it is or not at all.
+            if (!uiState.isGif) {
+                SampleSizeSelector(uiState, eventHandler)
+                PanelIcon(
+                    rememberVectorPainter(Icons.Filled.AspectRatio),
+                    !uiState.isBusy,
+                    eventHandler::onResizeClicked,
+                )
+                PanelIcon(
+                    rememberVectorPainter(Icons.AutoMirrored.Filled.RotateRight),
+                    !uiState.isBusy,
+                    eventHandler::onRotateClicked,
+                )
+            }
             if (uiState.uploadedLink != null) {
                 PanelIcon(
                     rememberVectorPainter(Icons.Filled.ContentCopy),
@@ -331,4 +340,11 @@ private fun PostImageUploadedPreview() = AppTheme {
 @Composable
 private fun PostImageBusyPreview() = AppTheme {
     PostImageScreen(Fixtures.PostImage.busy(), mock())
+}
+
+/** A gif: upload and nothing that would re-encode it. */
+@Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 400)
+@Composable
+private fun PostImageGifPreview() = AppTheme {
+    PostImageScreen(Fixtures.PostImage.gif(), mock())
 }

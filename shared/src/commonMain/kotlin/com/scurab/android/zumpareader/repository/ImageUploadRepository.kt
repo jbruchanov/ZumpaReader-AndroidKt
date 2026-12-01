@@ -12,14 +12,21 @@ import kotlinx.io.readByteArray
 class ImageUploadRepository(private val api: ZumpaPHPAPI) {
 
     /**
-     * Uploads [preferred] when it exists on disk, otherwise [fallback] - the resized file is only
-     * there once the user has actually resized or rotated.
+     * Uploads [preferred] when it exists on disk, otherwise [fallback] - the caller passes the
+     * processed file only when it has one, because a file left over from an earlier edit of the
+     * same picture is still on disk and is not what is on screen.
+     *
+     * [fileName] overrides the name sent with the bytes, which the backend reads the extension off.
      */
-    suspend fun upload(preferred: String?, fallback: String): String = withContext(Dispatchers.IO) {
+    suspend fun upload(
+        preferred: String?,
+        fallback: String,
+        fileName: String? = null,
+    ): String = withContext(Dispatchers.IO) {
         val path = preferred?.let(::Path)?.takeIf { SystemFileSystem.exists(it) } ?: Path(fallback)
         //read rather than streamed: this is an already-resized photo, and it keeps the multipart
         //body free of any file handling in the api layer
         val bytes = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
-        api.postImage(path.name, bytes).asUTFString()
+        api.postImage(fileName ?: path.name, bytes).asUTFString()
     }
 }

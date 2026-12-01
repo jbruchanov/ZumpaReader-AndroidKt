@@ -53,6 +53,7 @@ class CopyFromResourcesTask(private val context: Context, val uri: Uri) {
             result.imageResolution = Point(bitmapOptions.outWidth, bitmapOptions.outHeight)
             result.imageSize = file.length()
             result.imageMime = bitmapOptions.outMimeType
+            result.isGif = ImageFormat.isGif(file.readHeader())
         } catch(t: Throwable) {
             t.printStackTrace()
         }
@@ -61,7 +62,12 @@ class CopyFromResourcesTask(private val context: Context, val uri: Uri) {
     private val MAX_IMAGE_SIZE = 1000
     private fun createThumbnail(src: File, to: File, result: CopyFromResourcesTaskResult) {
         try {
-            if (result.imageResolution?.x ?: 0 > MAX_IMAGE_SIZE || result.imageResolution?.y ?: 0 > MAX_IMAGE_SIZE) {
+            val resolution = result.imageResolution
+            val isTooBig = (resolution?.x ?: 0) > MAX_IMAGE_SIZE ||
+                (resolution?.y ?: 0) > MAX_IMAGE_SIZE
+            //a gif is copied however big it is: re-encoding leaves a still where the preview
+            //should animate, and the preview is what says the gif is going up intact
+            if (isTooBig && !result.isGif) {
                 val bitmapOptions = BitmapFactory.Options()
                 var scale = 1
                 var size = Math.max(result.imageResolution!!.x, result.imageResolution!!.y)
@@ -81,10 +87,20 @@ class CopyFromResourcesTask(private val context: Context, val uri: Uri) {
     }
 }
 
+/** The first bytes, for [ImageFormat] - a short read rather than the whole picture. */
+private fun File.readHeader(): ByteArray = inputStream().use { stream ->
+    val header = ByteArray(ImageFormat.HEADER_BYTES)
+    val read = stream.read(header)
+    if (read == header.size) header else header.copyOf(maxOf(read, 0))
+}
+
 class CopyFromResourcesTaskResult {
     var imageResolution: Point? = null
     var imageSize: Long = 0
     var imageMime: String? = null
     var imageFile: File? = null
     var thumbnail: File? = null
+
+    /** Gifs are uploaded byte for byte - see [com.scurab.android.zumpareader.ui.post.PostImageViewModel]. */
+    var isGif: Boolean = false
 }

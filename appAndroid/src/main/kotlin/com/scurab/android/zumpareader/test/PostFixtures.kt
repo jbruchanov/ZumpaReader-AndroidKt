@@ -43,3 +43,10 @@ fun Fixtures.PostImage.uploaded() = resized().copy(
 )
 
 fun Fixtures.PostImage.busy() = fresh().copy(isBusy = true)
+
+/** No resize row and no resize or rotate controls - a gif is posted as it is. */
+fun Fixtures.PostImage.gif() = PostImageUiState(
+    thumbnailPath = "/storage/emulated/0/Pictures/d4e5f6_thumbnail",
+    original = ImageMetaUiState(width = 480, height = 270, bytes = 1_204_118),
+    isGif = true,
+)
