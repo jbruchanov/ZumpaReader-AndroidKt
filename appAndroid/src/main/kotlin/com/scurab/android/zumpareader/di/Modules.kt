@@ -25,6 +25,7 @@ import com.scurab.android.zumpareader.data.ZumpaApiImpl
 import com.scurab.android.zumpareader.data.ZumpaPHPApiImpl
 import com.scurab.android.zumpareader.data.buildImageHttpClient
 import com.scurab.android.zumpareader.data.buildZumpaHttpClient
+import com.scurab.android.zumpareader.data.zumpaUserAgent
 import com.scurab.android.zumpareader.reader.ZumpaSimpleParser
 import com.scurab.android.zumpareader.repository.AppEventBus
 import com.scurab.android.zumpareader.repository.AuthRepository
@@ -143,13 +144,15 @@ val coreModule = module {
     single<ZumpaThreadRepository> { ZumpaThreadRepositoryImpl(api = { get() }) }
 }
 
+private val userAgent = zumpaUserAgent(platform = "Android", version = BuildConfig.VERSION_NAME)
+
 val networkModule = module {
     //one engine, so both clients share its connection pool and its threads
     single<HttpClientEngine> { OkHttp.create() }
 
-    single { buildZumpaHttpClient(get(), get(), isDebug = BuildConfig.DEBUG) }
+    single { buildZumpaHttpClient(get(), get(), isDebug = BuildConfig.DEBUG, userAgent = userAgent) }
 
-    single(IMAGE_CLIENT) { buildImageHttpClient(get(), get()) }
+    single(IMAGE_CLIENT) { buildImageHttpClient(get(), get(), userAgent = userAgent) }
 
     single<ZumpaAPI>(ONLINE_API) { ZumpaApiImpl(get(), get()) }
 

@@ -28,6 +28,33 @@ java {
     targetCompatibility = JavaVersion.toVersion(libs.versions.jvmtarget.get())
 }
 
+/**
+ * `:shared` is a library and has no build config, so the app version has to be handed to it at
+ * runtime. The android app reads `BuildConfig.VERSION_NAME`; this generates the same constant from
+ * the one place the version is declared, rather than repeating the literal in Kotlin.
+ */
+val generateBuildInfo by tasks.registering {
+    val version = libs.versions.app.version.name.get()
+    val outputDir = layout.buildDirectory.dir("generated/buildinfo")
+    inputs.property("version", version)
+    outputs.dir(outputDir)
+    doLast {
+        val pkg = outputDir.get().asFile.resolve("com/scurab/zumpareader/desktop")
+        pkg.mkdirs()
+        pkg.resolve("BuildInfo.kt").writeText(
+            """
+            package com.scurab.zumpareader.desktop
+
+            object BuildInfo {
+                const val VERSION_NAME = "$version"
+            }
+            """.trimIndent() + "\n",
+        )
+    }
+}
+
+kotlin.sourceSets["main"].kotlin.srcDir(generateBuildInfo)
+
 dependencies {
     implementation(project(":shared"))
 

@@ -43,13 +43,14 @@ class ZumpaHttpClientTest {
     }
     private val cookies = CookieRepository(prefs)
     private val parser = ZumpaSimpleParser()
+    private val USER_AGENT = zumpaUserAgent("Test", "1.2.3")
 
     private fun fixtureBytes(name: String): ByteArray =
         requireNotNull(javaClass.classLoader.getResourceAsStream(name)).use { it.readBytes() }
 
     private fun client(handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData): Pair<HttpClient, MockEngine> {
         val engine = MockEngine { request -> handler(request) }
-        return buildZumpaHttpClient(engine, cookies, isDebug = false) to engine
+        return buildZumpaHttpClient(engine, cookies, isDebug = false, userAgent = USER_AGENT) to engine
     }
 
     private suspend fun HttpRequestData.bodyText(): String =
@@ -196,6 +197,22 @@ class ZumpaHttpClientTest {
         assertTrue(sent.contains("%C4%9B"), "expected utf-8 percent escapes in: $sent")
         assertTrue(sent.contains("%26%23128512%3B"), "expected an escaped &#128512; in: $sent")
         assertTrue(sent.contains("author=me"))
+    }
+    //endregion
+
+    //region user agent
+    @Test
+    fun `every request carries the app's own user agent`() = runBlocking {
+        val (http, engine) = client { respond("ok") }
+
+        ZumpaPHPApiImpl(http, baseUrl = "https://php.test").unregister("someone")
+
+        assertEquals(USER_AGENT, engine.requestHistory.single().headers[HttpHeaders.UserAgent])
+    }
+
+    @Test
+    fun `the user agent names the app its version and the platform`() {
+        assertEquals("ZumpaReader/4.2.0 (Android; ktor-client)", zumpaUserAgent("Android", "4.2.0"))
     }
     //endregion
 

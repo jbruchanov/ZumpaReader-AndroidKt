@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.UserAgent
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
@@ -17,6 +18,19 @@ import kotlin.time.Clock
 
 private const val TIMEOUT_MS = 5_000L
 private const val BODY_TIMEOUT_MS = TIMEOUT_MS * 5
+
+/**
+ * The `User-Agent` both clients send, for example `ZumpaReader/4.2.0 (Android; ktor-client)`.
+ *
+ * Ktor's own default is a bare `ktor-client`, which tells the forum's operator nothing and reads
+ * like a scraper. The okhttp stack sent a 2010 Nexus One browser string instead - a lie that was
+ * equally useless. This names the app, its version and where it runs.
+ *
+ * [version] and [platform] come from each app rather than from here: `:shared` has no build config
+ * of its own and is the wrong place to learn which app it was linked into.
+ */
+fun zumpaUserAgent(platform: String, version: String): String =
+    "ZumpaReader/$version ($platform; ktor-client)"
 
 /**
  * The one http client. Replaces the hand-built `OkHttpClient` plus three `Retrofit` instances;
@@ -36,6 +50,7 @@ fun buildZumpaHttpClient(
     engine: HttpClientEngine,
     cookies: CookieRepository,
     isDebug: Boolean,
+    userAgent: String,
 ): HttpClient {
     cookies.reset()
 
@@ -49,6 +64,7 @@ fun buildZumpaHttpClient(
             socketTimeoutMillis = BODY_TIMEOUT_MS
         }
         install(HttpCookies) { storage = cookies.storage }
+        install(UserAgent) { agent = userAgent }
         install(CacheBustingPlugin)
         if (isDebug) {
             install(Logging) { level = LogLevel.ALL }
@@ -77,7 +93,11 @@ fun buildZumpaHttpClient(
  *
  * `expectSuccess` is off because Coil reads the status itself.
  */
-fun buildImageHttpClient(engine: HttpClientEngine, cookies: CookieRepository): HttpClient =
+fun buildImageHttpClient(
+    engine: HttpClientEngine,
+    cookies: CookieRepository,
+    userAgent: String,
+): HttpClient =
     HttpClient(engine) {
         followRedirects = true
         expectSuccess = false
@@ -88,6 +108,7 @@ fun buildImageHttpClient(engine: HttpClientEngine, cookies: CookieRepository): H
             socketTimeoutMillis = BODY_TIMEOUT_MS
         }
         install(HttpCookies) { storage = cookies.storage }
+        install(UserAgent) { agent = userAgent }
     }
 
 /**

@@ -10,6 +10,7 @@ import com.scurab.android.zumpareader.data.ZumpaApiImpl
 import com.scurab.android.zumpareader.data.ZumpaPHPApiImpl
 import com.scurab.android.zumpareader.data.buildImageHttpClient
 import com.scurab.android.zumpareader.data.buildZumpaHttpClient
+import com.scurab.android.zumpareader.data.zumpaUserAgent
 import com.scurab.android.zumpareader.reader.ZumpaSimpleParser
 import com.scurab.android.zumpareader.repository.AnalyticsReporter
 import com.scurab.android.zumpareader.repository.AuthRepository
@@ -42,6 +43,8 @@ internal val ONLINE_API = named("online")
 
 /** The client images go over - see `buildImageHttpClient` for why it is not the api one. */
 internal val IMAGE_CLIENT = named("images")
+
+private val userAgent = zumpaUserAgent(platform = "Desktop", version = BuildInfo.VERSION_NAME)
 
 /**
  * The desktop object graph.
@@ -95,7 +98,12 @@ internal fun desktopModule(home: File = defaultHome()) = module {
     }
 
     single<HttpClient> {
-        buildZumpaHttpClient(engine = OkHttp.create(), cookies = get(), isDebug = false)
+        buildZumpaHttpClient(
+            engine = OkHttp.create(),
+            cookies = get(),
+            isDebug = false,
+            userAgent = userAgent,
+        )
     }
 
     single<ZumpaAPI>(ONLINE_API) { ZumpaApiImpl(get(), get()) }
@@ -112,7 +120,7 @@ internal fun desktopModule(home: File = defaultHome()) = module {
         )
     }
 
-    single<HttpClient>(IMAGE_CLIENT) { buildImageHttpClient(OkHttp.create(), get()) }
+    single<HttpClient>(IMAGE_CLIENT) { buildImageHttpClient(OkHttp.create(), get(), userAgent) }
 
     /**
      * Coil over the app's own client, so an image request carries the same cookies as everything
