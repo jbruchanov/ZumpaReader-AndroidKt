@@ -84,7 +84,6 @@ import com.scurab.android.zumpareader.test.uiState
 import android.content.Context
 import android.content.Intent
 import com.scurab.android.zumpareader.arch.AppLog
-import kotlinx.coroutines.launch
 import com.scurab.android.zumpareader.ui.compose.LocalNavigator
 import com.scurab.android.zumpareader.ui.compose.LocalSnackbarController
 import com.scurab.android.zumpareader.ui.compose.QuickHideFab
@@ -126,12 +125,13 @@ fun MainListScreen(vm: MainListViewModel = koinViewModel()) {
                     is MainListEffect.ShareThread -> context.shareLink(effect.link) {
                         snackbar.show(R.string.unable_to_finish_operation)
                     }
-                    //bar reset outside the launch so it still runs when the scroll gets cancelled;
-                    //the launch keeps that cancellation from killing the outer collector
+                    //requested, not immediate: the new rows arrive with this effect, and a keyed
+                    //list scrolled now anchors the row that was first, leaving the new ones above
+                    //it off screen. A requested scroll is applied in the next measure, with them in
                     is MainListEffect.ScrollToTop -> {
                         scrollBehavior.state.heightOffset = 0f
                         scrollBehavior.state.contentOffset = 0f
-                        launch { listState.scrollToItem(0) }
+                        listState.requestScrollToItem(0)
                     }
                     is ShowSnackbar -> effect.text?.let { snackbar.show(it) } ?: snackbar.show(effect.resId)
                     else -> Unit
