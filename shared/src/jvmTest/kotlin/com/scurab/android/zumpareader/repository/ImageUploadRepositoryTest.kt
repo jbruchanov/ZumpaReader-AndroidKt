@@ -77,16 +77,9 @@ class ImageUploadRepositoryTest {
     }
 
     @Test
-    fun `the file name carries the extension the caller asked for`() = runTest {
-        val original = file("abc123", gifBytes)
-
-        ImageUploadRepository(api).upload(null, original, fileName = "abc123.gif")
-
-        assertEquals("abc123.gif", sentName.captured)
-    }
-
-    @Test
-    fun `without a name of its own the file keeps the one on disk`() = runTest {
+    fun `the file on disk is what names the upload`() = runTest {
+        //fotodisk ignores it and names what it stores after its own clock, but it is the only name
+        //there is to send
         val original = file("abc123", jpegBytes)
 
         ImageUploadRepository(api).upload(null, original)

@@ -128,7 +128,7 @@ class PostImageViewModel(
                 //same picture outlives the ViewModel - and uploading that is how a gif resized
                 //once went up as a still every time after, with nothing on screen to say so.
                 val processed = outputFile.takeIf { state.resized != null }
-                val link = uploads.upload(processed, source, fileName = uploadFileName(source))
+                val link = uploads.upload(processed, source)
                 if (link.isEmpty()) {
                     effect(ShowSnackbar(resId = R.string.err_fail))
                 } else {
@@ -142,17 +142,6 @@ class PostImageViewModel(
                 setState { copy(isBusy = false) }
             }
         }
-    }
-
-    /**
-     * The backend names what it stores after the extension it is given and defaults to `.jpg`, so
-     * a gif needs saying - the bytes are already the gif's own either way.
-     *
-     * Only gifs: the formats that already round-trip keep the bare hash they have always sent.
-     */
-    private fun uploadFileName(source: String): String? = when {
-        state.isGif -> "${source.substringAfterLast('/')}.gif"
-        else -> null
     }
 
     /** The clipboard write is a platform effect, so it goes out as one. */

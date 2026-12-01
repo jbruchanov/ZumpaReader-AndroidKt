@@ -16,17 +16,14 @@ class ImageUploadRepository(private val api: ZumpaPHPAPI) {
      * processed file only when it has one, because a file left over from an earlier edit of the
      * same picture is still on disk and is not what is on screen.
      *
-     * [fileName] overrides the name sent with the bytes, which the backend reads the extension off.
+     * The name goes along for the ride only: fotodisk names what it stores after its own clock and
+     * decides the type from the bytes, so nothing here can ask for an extension.
      */
-    suspend fun upload(
-        preferred: String?,
-        fallback: String,
-        fileName: String? = null,
-    ): String = withContext(Dispatchers.IO) {
+    suspend fun upload(preferred: String?, fallback: String): String = withContext(Dispatchers.IO) {
         val path = preferred?.let(::Path)?.takeIf { SystemFileSystem.exists(it) } ?: Path(fallback)
         //read rather than streamed: this is an already-resized photo, and it keeps the multipart
         //body free of any file handling in the api layer
         val bytes = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
-        api.postImage(fileName ?: path.name, bytes).asUTFString()
+        api.postImage(path.name, bytes).asUTFString()
     }
 }
