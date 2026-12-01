@@ -1,6 +1,6 @@
 package com.scurab.android.zumpareader.model
 
-import com.scurab.android.zumpareader.util.decodeLatin2
+import com.scurab.android.zumpareader.util.decodeHttpBody
 import com.scurab.android.zumpareader.util.encodeHttp
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -219,8 +219,8 @@ open class ZumpaGenericResponse(
     val status: Int = 200,
     val setCookies: List<String> = emptyList(),
 ) {
-    /** The forum's own charset - see [com.scurab.android.zumpareader.util.decodeLatin2]. */
-    fun asString() = data.decodeLatin2()
+    /** Decoded with the charset [contentType] declares - see [decodeHttpBody]. */
+    fun asString() = data.decodeHttpBody(contentType)
     fun asUTFString() = data.decodeToString()
 }
 

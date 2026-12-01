@@ -12,7 +12,7 @@ import com.scurab.android.zumpareader.model.ZumpaThreadResult
 import com.scurab.android.zumpareader.model.ZumpaToggleBody
 import com.scurab.android.zumpareader.model.ZumpaVoteSurveyBody
 import com.scurab.android.zumpareader.reader.ZumpaSimpleParser
-import com.scurab.android.zumpareader.util.decodeLatin2
+import com.scurab.android.zumpareader.util.decodeHttpBody
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -32,8 +32,8 @@ import io.ktor.http.contentType
 /**
  * The forum over Ktor. What used to be retrofit annotations plus `ZumpaConverterFactory`,
  * `ZumpaMainPageConverter`, `ZumpaThreadPageConverter`, `ZumpaGenericConverter` and
- * `ZumpaGenericConverterFactory` - five classes whose whole job was "read the bytes, decode
- * ISO-8859-2, hand them to the parser", which is one line here.
+ * `ZumpaGenericConverterFactory` - five classes whose whole job was "read the bytes, decode the
+ * forum's charset, hand them to the parser", which is one line here.
  *
  * Two things are deliberately odd and are kept from the retrofit version:
  *
@@ -158,8 +158,12 @@ class ZumpaPHPApiImpl(
         }.asGenericResponse()
 }
 
-/** The forum's pages are ISO-8859-2, so the bytes are decoded rather than trusted to be text. */
-private suspend fun HttpResponse.zumpaText(): String = bodyAsBytes().decodeLatin2()
+/**
+ * The forum's pages were ISO-8859-2 and are now UTF-8, so the bytes are decoded with the charset
+ * the response declares - see [com.scurab.android.zumpareader.util.decodeHttpBody].
+ */
+private suspend fun HttpResponse.zumpaText(): String =
+    bodyAsBytes().decodeHttpBody(headers[HttpHeaders.ContentType])
 
 private suspend fun HttpResponse.asGenericResponse(): ZumpaGenericResponse = ZumpaGenericResponse(
     data = bodyAsBytes(),

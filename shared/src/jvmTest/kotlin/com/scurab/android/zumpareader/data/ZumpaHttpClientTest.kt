@@ -184,30 +184,63 @@ class ZumpaHttpClientTest {
     }
 
     @Test
-    fun `a form body goes out already encoded and is not escaped again`() = runBlocking {
+    fun `a form body goes out already utf-8 encoded and is not escaped again`() = runBlocking {
         val (http, engine) = client { respond("", HttpStatusCode.Found) }
 
         val api = ZumpaApiImpl(http, parser, baseUrl = "https://zumpa.test")
-        //the subject holds a character latin-2 can carry and one it cannot
+        //the subject holds a character utf-8 carries directly and one the forum only stores escaped
         ignoringZumpaRedirect { api.sendThread(ZumpaThreadBody("me", "ěšč 😀", "body")) }
 
         val sent = engine.requestHistory.single().bodyText()
-        //%EC is latin-2 for 'ě', and the emoji became a numeric character reference before encoding
-        assertTrue(sent.contains("%EC"), "expected latin-2 percent escapes in: $sent")
+        //%C4%9B is utf-8 for 'ě', and the emoji became a numeric character reference before encoding
+        assertTrue(sent.contains("%C4%9B"), "expected utf-8 percent escapes in: $sent")
         assertTrue(sent.contains("%26%23128512%3B"), "expected an escaped &#128512; in: $sent")
         assertTrue(sent.contains("author=me"))
     }
     //endregion
 
     //region charset
+    private fun MockRequestHandleScope.html(bytes: ByteArray, contentType: String) =
+        respond(bytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, contentType))
+
     @Test
     fun `a latin-2 page arrives as czech text and not as mojibake`() = runBlocking {
-        val (http, _) = client { respond(fixtureBytes("mainpage_default.html")) }
+        val (http, _) = client { html(fixtureBytes("mainpage_default.html"), "text/html; charset=iso-8859-2") }
 
         val result = ZumpaApiImpl(http, parser, baseUrl = "https://zumpa.test").getMainPage("2")
 
         assertEquals(35, result.items.size)
         assertEquals("Dobré ráno", result.items["2879193"]?.subject)
+    }
+
+    @Test
+    fun `a utf-8 page arrives as czech text too`() = runBlocking {
+        //the forum switched charset without warning - the same fixture re-encoded is that switch
+        val utf8 = String(fixtureBytes("mainpage_default.html"), charset("ISO-8859-2")).toByteArray()
+        val (http, _) = client { html(utf8, "text/html; charset=UTF-8") }
+
+        val result = ZumpaApiImpl(http, parser, baseUrl = "https://zumpa.test").getMainPage("2")
+
+        assertEquals(35, result.items.size)
+        assertEquals("Dobré ráno", result.items["2879193"]?.subject)
+    }
+
+    @Test
+    fun `a page declaring no charset is read as latin-2`() = runBlocking {
+        val (http, _) = client { respond(fixtureBytes("mainpage_default.html")) }
+
+        val result = ZumpaApiImpl(http, parser, baseUrl = "https://zumpa.test").getMainPage("2")
+
+        assertEquals("Dobré ráno", result.items["2879193"]?.subject)
+    }
+
+    @Test
+    fun `the generic response decodes with the charset it was served with`() = runBlocking {
+        val (http, _) = client { html("Žumpa".toByteArray(), "text/html; charset=UTF-8") }
+
+        val response = ZumpaApiImpl(http, parser, baseUrl = "https://zumpa.test").getMainPageHtml()
+
+        assertEquals("Žumpa", response.asString())
     }
     //endregion
 

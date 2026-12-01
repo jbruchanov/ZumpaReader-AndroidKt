@@ -1,7 +1,9 @@
 package com.scurab.android.zumpareader.util
 
 /**
- * ISO-8859-2 (Latin-2), the charset the forum is served in - see `ZR.Constants.ENCODING`.
+ * ISO-8859-2 (Latin-2), the charset the forum was served in before it switched to UTF-8, and the
+ * fallback for a response that declares none - see [decodeHttpBody]. Decoding only: what the app
+ * sends is UTF-8 now, so there is nothing left to encode with the table.
  *
  * Hand-rolled on purpose. `java.nio.charset` is JVM-only, and Kotlin/Native and Kotlin/JS have no
  * general charset support at all - `Charset.forName("ISO-8859-2")` is not something that can be
@@ -31,54 +33,12 @@ private val LATIN2_HIGH: CharArray = intArrayOf(
     0x0159, 0x016F, 0x00FA, 0x0171, 0x00FC, 0x00FD, 0x0163, 0x02D9, // F8
 ).let { points -> CharArray(points.size) { points[it].toChar() } }
 
-/** Reverse of [LATIN2_HIGH]. Only the 96 high entries - below [HIGH_START] the byte is the char. */
-private val LATIN2_REVERSE: Map<Char, Byte> =
-    LATIN2_HIGH.withIndex().associate { (i, c) -> c to (HIGH_START + i).toByte() }
-
 /** Decodes Latin-2 bytes. Every byte is a valid Latin-2 character, so this cannot fail. */
 fun ByteArray.decodeLatin2(): String {
     val out = StringBuilder(size)
     for (byte in this) {
         val value = byte.toInt() and 0xFF
         out.append(if (value < HIGH_START) value.toChar() else LATIN2_HIGH[value - HIGH_START])
-    }
-    return out.toString()
-}
-
-/** The Latin-2 byte for [this], or `null` when the charset cannot represent it. */
-fun Char.latin2ByteOrNull(): Byte? = when {
-    code < HIGH_START -> code.toByte()
-    else -> LATIN2_REVERSE[this]
-}
-
-/** Whether every character of [this] survives a round trip through Latin-2. */
-fun String.canEncodeLatin2(): Boolean = all { it.latin2ByteOrNull() != null }
-
-/**
- * Encodes to Latin-2, replacing anything the charset cannot carry with `?` - which is what an
- * encoder set to `REPLACE` does, and `REPLACE` is what `URLEncoder` uses internally.
- */
-fun String.encodeLatin2(): ByteArray =
-    ByteArray(length) { i -> this[i].latin2ByteOrNull() ?: QUESTION_MARK }
-
-/**
- * `URLEncoder.encode(this, "ISO-8859-2")`, to the letter: space becomes `+`, the unreserved set
- * `[A-Za-z0-9.\-*_]` is passed through, and everything else is percent-encoded byte by byte.
- *
- * Characters Latin-2 cannot represent become `%3F` (a literal `?`), which is `URLEncoder`'s
- * behaviour too. [String.encodeHttp] is what makes sure they never get this far.
- */
-fun String.percentEncodeLatin2(): String {
-    val out = StringBuilder(length + ENCODE_HEADROOM)
-    for (char in this) {
-        when {
-            char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in UNRESERVED -> out.append(char)
-            char == ' ' -> out.append('+')
-            else -> {
-                val byte = (char.latin2ByteOrNull() ?: QUESTION_MARK).toInt() and 0xFF
-                out.append('%').append(HEX[byte shr 4]).append(HEX[byte and 0x0F])
-            }
-        }
     }
     return out.toString()
 }
@@ -103,10 +63,6 @@ fun String.codePointAtIndex(index: Int): Int {
 fun charCount(codePoint: Int): Int = if (codePoint >= CODE_POINT_OFFSET) 2 else 1
 //endregion
 
-private const val QUESTION_MARK: Byte = 0x3F
-private const val UNRESERVED = ".-*_"
-private const val HEX = "0123456789ABCDEF"
-private const val ENCODE_HEADROOM = 16
 private const val CODE_POINT_OFFSET = 0x10000
 private const val MIN_HIGH_SURROGATE = 0xD800
 private const val MIN_LOW_SURROGATE = 0xDC00

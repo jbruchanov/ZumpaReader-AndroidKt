@@ -279,13 +279,19 @@ otto's two uses were split by what they actually were:
 
 ## Talking to the forum
 
-The forum is a legacy PHP site: **ISO-8859-2**, a 302 for a successful post, and a cookie jar it
-never prunes. Three pieces deal with that, and each is the only place that does.
+The forum is a legacy PHP site: **UTF-8 since it switched off ISO-8859-2**, a 302 for a successful
+post, and a cookie jar it never prunes. Four pieces deal with that, and each is the only place that
+does.
 
-* **`util/HttpEncoding.kt`** — `String.encodeHttp()`. `URLEncoder` turns anything the charset cannot
-  represent into a literal `?`, which is how emoji used to disappear. A browser substitutes an HTML
-  numeric character reference (`&#128512;`) instead, and so does this, iterating by code point so a
-  surrogate pair becomes one reference rather than two broken halves.
+* **`util/HttpCharset.kt`** — `ByteArray.decodeHttpBody()`. The charset comes off the response's
+  `Content-Type` rather than being assumed, which is what the switch to UTF-8 broke; a response that
+  declares none falls back to Latin-2, the charset the site sent before it declared one.
+  `util/Latin2.kt` is that fallback table, decode-only.
+* **`util/HttpEncoding.kt`** — `String.encodeHttp()`. The post form carries no `accept-charset`, so
+  a browser submits in the page's charset and this matches it: UTF-8 percent-encoding. Code points
+  above the BMP still go out as HTML numeric character references (`&#128512;`), because that is the
+  only form the forum's store has ever held them in — iterating by code point, so a surrogate pair
+  becomes one reference rather than two broken halves.
 * **`CookieRepository` + `data/OversizedCookieInterceptor`** — `java.net.CookieManager` accumulates
   every `Set-Cookie` and expires nothing, so the header eventually outgrows what the backend accepts
   and it answers 502 to everything. On a 502 the jar is dropped, rebuilt from the login cookies in
