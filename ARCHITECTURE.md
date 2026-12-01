@@ -61,7 +61,7 @@ com.scurab.android.zumpareader
 ├── data/ model/ util/ ext/   retrofit converters, interceptors, parser output, helpers
 ├── test/         preview fixtures and mock() — in src/main on purpose, see Previews
 └── ui/
-    ├── compose/  Navigator, AppTheme, ImageLoader, TextRenderer, RowBackground
+    ├── compose/  Navigator, AppTheme, ImageLoader, TextRenderer, RowBackground, ReceiveContent
     ├── nav/      ZumpaKey, ZumpaNavHost, BackStackNavigator   ← the whole graph
     ├── main/     MainActivity + MainViewModel                 (window + Intent routing only)
     ├── mainlist/ MainListScreen  + MainListViewModel

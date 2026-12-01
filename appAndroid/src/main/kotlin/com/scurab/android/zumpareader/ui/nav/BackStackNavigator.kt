@@ -1,5 +1,6 @@
 package com.scurab.android.zumpareader.ui.nav
 
+import android.net.Uri
 import android.content.Context
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -41,8 +42,15 @@ class BackStackNavigator(
         backStack.add(SettingsKey)
     }
 
-    override fun openPostDialog(threadId: String?, picker: PostPicker?) {
-        backStack.add(PostKey(threadId = threadId, picker = picker))
+    override fun openPostDialog(threadId: String?, picker: PostPicker?, uris: List<Uri>) {
+        backStack.add(
+            PostKey(
+                threadId = threadId,
+                picker = picker,
+                //strings on the key, because the back stack has to serialize it - see PostKey
+                uris = uris.map(Uri::toString),
+            )
+        )
     }
 
     override fun openOfflineDownload() {

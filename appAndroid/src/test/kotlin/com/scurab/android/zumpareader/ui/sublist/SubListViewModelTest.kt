@@ -509,4 +509,34 @@ class SubListViewModelTest {
         assertEquals("what I was writing", viewModel.uiState.value.draft.text)
     }
     //endregion
+
+    //region pictures from the keyboard
+    @Test
+    fun `a picture committed into the reply box opens the post screen with it`() = runTest {
+        coEvery { threads.loadThread("1") } returns listOf(item())
+        val viewModel = viewModel()
+        val uri = mockk<android.net.Uri>(relaxed = true)
+
+        viewModel.effects.test {
+            viewModel.onReplyImageReceived(uri)
+            assertEquals(
+                SubListEffect.OpenPostDialog("1", picker = null, uris = listOf(uri)),
+                awaitItem(),
+            )
+        }
+    }
+
+    @Test
+    fun `a received picture opens no picker of its own`() = runTest {
+        coEvery { threads.loadThread("1") } returns listOf(item())
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onReplyImageReceived(mockk<android.net.Uri>(relaxed = true))
+            //the picture is already in hand - a picker would ask for a second one
+            assertNull((awaitItem() as SubListEffect.OpenPostDialog).picker)
+        }
+    }
+    //endregion
+
 }

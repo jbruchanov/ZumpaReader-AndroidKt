@@ -1,5 +1,6 @@
 package com.scurab.android.zumpareader.ui.compose
 
+import android.net.Uri
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.scurab.android.zumpareader.ui.post.PostPicker
 
@@ -24,7 +25,11 @@ interface Navigator {
 
     fun openSettings()
 
-    fun openPostDialog(threadId: String? = null, picker: PostPicker? = null)
+    fun openPostDialog(
+        threadId: String? = null,
+        picker: PostPicker? = null,
+        uris: List<Uri> = emptyList(),
+    )
 
     fun openOfflineDownload()
 

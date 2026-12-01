@@ -81,11 +81,21 @@ interface PostMessageEventHandler : RestoreDraftEventHandler {
     fun onSendClicked()
     fun onCameraClicked()
     fun onPhotoClicked()
+
+    /** A picture the keyboard committed into the message field - a Gboard gif or sticker. */
+    fun onImageReceived(uri: Uri)
 }
 
 sealed interface PostEffect : UiEffect {
     data object RequestCameraImage : PostEffect
     data object RequestGalleryImage : PostEffect
+
+    /**
+     * Goes to the screen rather than into the state: the list of pictures is saved state the screen
+     * owns, for the process-death reasons [PostViewModel.applyPicks] describes, and this ViewModel
+     * is told the whole list back. Adding to it here would be lost exactly when it matters.
+     */
+    data class AddPick(val uri: Uri) : PostEffect
     data object Dismiss : PostEffect
 }
 
@@ -190,6 +200,16 @@ class PostViewModel(
     override fun onCameraClicked() = effect(PostEffect.RequestCameraImage)
 
     override fun onPhotoClicked() = effect(PostEffect.RequestGalleryImage)
+
+    /**
+     * The same road a gallery pick takes - a tab, the resize controls, then an upload that appends
+     * its link - rather than a quiet upload of its own. A gif arrives as bytes nothing has looked
+     * at yet, and it is the upload tab that shows what is about to be posted.
+     *
+     * The uri is usable only while the field holds the input connection that granted it, which is
+     * why nothing waits: the tab reads it into a file of its own as soon as it opens.
+     */
+    override fun onImageReceived(uri: Uri) = effect(PostEffect.AddPick(uri))
 
 
 

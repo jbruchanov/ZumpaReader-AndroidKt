@@ -1,5 +1,6 @@
 package com.scurab.android.zumpareader.ui.sublist
 
+import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.scurab.android.zumpareader.arch.BaseViewModel
 import com.scurab.android.zumpareader.arch.CopyToClipboard
@@ -130,6 +131,9 @@ interface SubListEventHandler : RestoreDraftEventHandler {
     fun onPostPanelDismissed()
     fun onReplyPhotoClicked()
     fun onReplyCameraClicked()
+
+    /** A picture the keyboard committed into the reply box - a Gboard gif or sticker. */
+    fun onReplyImageReceived(uri: Uri)
     fun onMenuToggled(itemIndex: Int)
 }
 
@@ -152,6 +156,7 @@ sealed interface SubListEffect : UiEffect {
     data class OpenPostDialog(
         val threadId: String,
         val picker: PostPicker? = null,
+        val uris: List<Uri> = emptyList(),
     ) : SubListEffect
     data class OpenImage(val url: String) : SubListEffect
     data class OpenLink(val url: String) : SubListEffect
@@ -481,6 +486,17 @@ class SubListViewModel(
 
     override fun onReplyCameraClicked() =
         effect(SubListEffect.OpenPostDialog(state.threadId, PostPicker.Camera))
+
+    /**
+     * Where the panel's own image buttons go, and for the same reason: the writer with the tabs,
+     * the resize controls and the upload is the post screen, and this panel has none of that.
+     *
+     * Carried as an argument rather than opened empty, so the picture is the tab already waiting
+     * when the screen appears - the uri stays readable only while this field holds the input
+     * connection that granted it.
+     */
+    override fun onReplyImageReceived(uri: Uri) =
+        effect(SubListEffect.OpenPostDialog(state.threadId, uris = listOf(uri)))
 
     private fun publishRows() {
         val loadImages = settings.loadImages.value

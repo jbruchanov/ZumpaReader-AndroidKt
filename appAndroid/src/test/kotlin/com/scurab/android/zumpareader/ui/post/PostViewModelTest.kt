@@ -413,6 +413,30 @@ class PostViewModelTest {
     }
     //endregion
 
+    //region pictures from the keyboard
+    @Test
+    fun `a picture committed by the keyboard is added as a pick`() = runTest {
+        val viewModel = viewModel()
+        val uri = mockk<android.net.Uri>(relaxed = true)
+
+        viewModel.effects.test {
+            viewModel.onImageReceived(uri)
+            assertEquals(PostEffect.AddPick(uri), awaitItem())
+        }
+    }
+
+    @Test
+    fun `a received picture is not turned into a tab by the view model itself`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onImageReceived(mockk<android.net.Uri>(relaxed = true))
+
+        //the screen owns the saved list of picks and hands it back - see applyPicks
+        assertEquals(1, viewModel.uiState.value.tabs.size)
+    }
+
+    //endregion
+
     /**
      * mockk rather than Uri.parse: android.net.Uri is a stub on the jvm, and nothing here does more
      * with it than hold on to it.

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.Icons
@@ -49,6 +51,8 @@ import com.scurab.android.zumpareader.test.sending
 import com.scurab.android.zumpareader.ui.compose.ActionIcon
 import com.scurab.android.zumpareader.ui.compose.RestoreDraftDialog
 import com.scurab.android.zumpareader.ui.compose.RestoreDraftIcon
+import com.scurab.android.zumpareader.ui.compose.receiveImageContent
+import com.scurab.android.zumpareader.ui.compose.rememberFieldState
 import com.scurab.android.zumpareader.ui.compose.rememberFieldValue
 import com.scurab.android.zumpareader.ui.compose.theme.AppTheme
 import org.koin.androidx.compose.koinViewModel
@@ -80,7 +84,7 @@ private fun PostMessageScreen(uiState: PostUiState, eventHandler: PostMessageEve
     val scrollState = rememberScrollState()
     //outside the branch and outside the `if` below, so the slots stay put and the carets restore
     val subjectValue = rememberFieldValue(uiState.subject)
-    val messageValue = rememberFieldValue(uiState.message)
+    val messageState = rememberFieldState(uiState.message, eventHandler::onMessageChanged)
 
     Column(
         modifier = Modifier
@@ -123,7 +127,7 @@ private fun PostMessageScreen(uiState: PostUiState, eventHandler: PostMessageEve
                 verticalAlignment = Alignment.Bottom,
             ) {
                 MessageField(
-                    value = messageValue,
+                    state = messageState,
                     uiState = uiState,
                     eventHandler = eventHandler,
                     lines = COMPACT_MESSAGE_LINES,
@@ -134,7 +138,7 @@ private fun PostMessageScreen(uiState: PostUiState, eventHandler: PostMessageEve
             }
         } else {
             MessageField(
-                value = messageValue,
+                state = messageState,
                 uiState = uiState,
                 eventHandler = eventHandler,
                 lines = null,
@@ -153,30 +157,31 @@ private fun PostMessageScreen(uiState: PostUiState, eventHandler: PostMessageEve
 }
 
 /**
+ * On the `TextFieldState` overload rather than the value one the subject uses, because that is the
+ * only field that takes pictures from the keyboard - see [receiveImageContent].
+ *
  * @param lines fixes the field at that many lines - min as well as max, or it would still grow a
  * line at a time and push whatever is beside or below it around. Null lets it grow.
  */
 @Composable
 private fun MessageField(
-    value: MutableState<TextFieldValue>,
+    state: TextFieldState,
     uiState: PostUiState,
     eventHandler: PostMessageEventHandler,
     lines: Int?,
     modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
-        value = value.value,
-        onValueChange = {
-            value.value = it
-            eventHandler.onMessageChanged(it.text)
-        },
+        state = state,
         enabled = !uiState.isSending,
         label = { Text(stringResource(R.string.message)) },
         textStyle = AppTheme.typography.message,
         shape = AppTheme.shapes.editText,
-        minLines = lines ?: 1,
-        maxLines = lines ?: Int.MAX_VALUE,
-        modifier = modifier,
+        lineLimits = TextFieldLineLimits.MultiLine(
+            minHeightInLines = lines ?: 1,
+            maxHeightInLines = lines ?: Int.MAX_VALUE,
+        ),
+        modifier = modifier.receiveImageContent(eventHandler::onImageReceived),
     )
 }
 

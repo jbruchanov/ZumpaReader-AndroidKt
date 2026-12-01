@@ -125,6 +125,11 @@ fun PostScreen(
                     pickImage.launch("image/*")
                 }.onFailure { snackbar.show(R.string.err_fail) }
 
+                //through the same list the pickers write to, so it is saved and rebuilds the tabs
+                //identically - see `picks` above
+                is PostEffect.AddPick ->
+                    picks = picks + encodePick(effect.uri, fromCamera = false)
+
                 is PostEffect.Dismiss -> navigator.back()
                 is HideKeyboard -> keyboard?.hide()
                 is ShowSnackbar -> effect.text?.let { snackbar.show(it) } ?: snackbar.show(effect.resId)
